@@ -13,10 +13,10 @@ public class MovementRepository : IMovementRepository
         _db = db;
     }
 
-    public async Task AddAsync(Movement movement)
+    public Task AddAsync(Movement movement)
     {
         _db.Movements.Add(movement);
-        await _db.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
     public async Task<IReadOnlyList<Movement>> GetByWalletIdAsync(int walletId) =>

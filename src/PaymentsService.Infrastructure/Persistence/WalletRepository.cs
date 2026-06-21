@@ -16,16 +16,16 @@ public class WalletRepository : IWalletRepository
     public Task<Wallet?> GetByIdAsync(int id) =>
         _db.Wallets.FirstOrDefaultAsync(w => w.Id == id);
 
-    public async Task AddAsync(Wallet wallet)
+    public Task AddAsync(Wallet wallet)
     {
         _db.Wallets.Add(wallet);
-        await _db.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
-    public async Task UpdateAsync(Wallet wallet)
+    public Task UpdateAsync(Wallet wallet)
     {
         wallet.UpdatedAt = DateTime.UtcNow;
         _db.Wallets.Update(wallet);
-        await _db.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 }

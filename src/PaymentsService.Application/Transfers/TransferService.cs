@@ -8,29 +8,39 @@ public class TransferService
 {
     private readonly IWalletRepository _wallets;
     private readonly IMovementRepository _movements;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public TransferService(IWalletRepository wallets, IMovementRepository movements)
+    public TransferService(IWalletRepository wallets, IMovementRepository movements, IUnitOfWork unitOfWork)
     {
         _wallets = wallets;
         _movements = movements;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<TransferResult> TransferAsync(int fromWalletId, int toWalletId, decimal amount)
     {
+        if (amount <= 0)
+            return TransferResult.Fail("Amount must be greater than zero");
+
         var from = await _wallets.GetByIdAsync(fromWalletId);
         var to = await _wallets.GetByIdAsync(toWalletId);
 
         if (from is null || to is null)
             return TransferResult.Fail("Wallet not found");
 
-        from.Balance = from.Balance - amount;
-        to.Balance = to.Balance + amount;
+        if (from.Balance < amount)
+            return TransferResult.Fail("Insufficient funds");
+
+        from.Balance -= amount;
+        to.Balance += amount;
 
         await _wallets.UpdateAsync(from);
         await _wallets.UpdateAsync(to);
 
         await _movements.AddAsync(new Movement(fromWalletId, amount, MovementType.Debit));
         await _movements.AddAsync(new Movement(toWalletId, amount, MovementType.Credit));
+
+        await _unitOfWork.SaveChangesAsync();
 
         return TransferResult.Ok();
     }

@@ -19,6 +19,7 @@ builder.Services.AddDbContext<PaymentsDbContext>(opt =>
 
 builder.Services.AddScoped<IWalletRepository, WalletRepository>();
 builder.Services.AddScoped<IMovementRepository, MovementRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<TransferService>();
 

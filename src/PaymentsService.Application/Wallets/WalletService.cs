@@ -6,10 +6,12 @@ namespace PaymentsService.Application.Wallets;
 public class WalletService
 {
     private readonly IWalletRepository _wallets;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public WalletService(IWalletRepository wallets)
+    public WalletService(IWalletRepository wallets, IUnitOfWork unitOfWork)
     {
         _wallets = wallets;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<Wallet> CreateAsync(string documentId, string name, decimal initialBalance)
@@ -24,6 +26,7 @@ public class WalletService
         };
 
         await _wallets.AddAsync(wallet);
+        await _unitOfWork.SaveChangesAsync();
         return wallet;
     }
 
