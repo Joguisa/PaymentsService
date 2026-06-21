@@ -85,6 +85,20 @@ app.MapPost("/v1/transfers", async (
     return result.Success ? Results.Ok() : Results.BadRequest(new { error = result.Error });
 }).RequireAuthorization();
 
+app.MapPost("/v1/transfers/{id:int}/reversal", async (int id, TransferService service) =>
+{
+    var result = await service.ReverseAsync(id);
+    if (result.Success)
+        return Results.Ok();
+
+    return result.ErrorType switch
+    {
+        TransferError.NotFound => Results.NotFound(new { error = result.Error }),
+        TransferError.Conflict => Results.Conflict(new { error = result.Error }),
+        _ => Results.BadRequest(new { error = result.Error })
+    };
+}).RequireAuthorization();
+
 // Public endpoint: movement history does not require authentication.
 app.MapGet("/v1/wallets/{id:int}/movements", async (int id, IMovementRepository movements) =>
 {

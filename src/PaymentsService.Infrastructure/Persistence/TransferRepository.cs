@@ -13,6 +13,9 @@ public class TransferRepository : ITransferRepository
         _db = db;
     }
 
+    public Task<Transfer?> GetByIdAsync(int id) =>
+        _db.Transfers.FirstOrDefaultAsync(t => t.Id == id);
+
     public Task<Transfer?> GetByIdempotencyKeyAsync(string idempotencyKey) =>
         _db.Transfers.FirstOrDefaultAsync(t => t.IdempotencyKey == idempotencyKey);
 

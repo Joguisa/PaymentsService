@@ -43,4 +43,23 @@ Content-Type: application/json
 
 ###
 
+# Reverse a transfer by id.
+# First call: 200 OK -> money returns to the origin wallet.
+POST {{host}}/v1/transfers/1/reversal
+Authorization: Bearer {{token}}
+
+###
+
+# Reverse the SAME transfer again: 409 Conflict.
+POST {{host}}/v1/transfers/1/reversal
+Authorization: Bearer {{token}}
+
+###
+
+# Reverse a non-existent transfer: 404 Not Found.
+POST {{host}}/v1/transfers/9999/reversal
+Authorization: Bearer {{token}}
+
+###
+
 GET {{host}}/v1/wallets/1/movements

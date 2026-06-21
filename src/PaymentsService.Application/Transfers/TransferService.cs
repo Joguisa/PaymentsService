@@ -69,4 +69,38 @@ public class TransferService
 
         return TransferResult.Ok();
     }
+
+    public async Task<TransferResult> ReverseAsync(int transferId)
+    {
+        var transfer = await _transfers.GetByIdAsync(transferId);
+        if (transfer is null)
+            return TransferResult.Fail(TransferError.NotFound, "Transfer not found");
+
+        if (transfer.Status == TransferStatus.Reversed)
+            return TransferResult.Fail(TransferError.Conflict, "Transfer already reversed");
+
+        var from = await _wallets.GetByIdAsync(transfer.FromWalletId);
+        var to = await _wallets.GetByIdAsync(transfer.ToWalletId);
+
+        if (from is null || to is null)
+            return TransferResult.Fail(TransferError.NotFound, "Wallet not found");
+
+        if (to.Balance < transfer.Amount)
+            return TransferResult.Fail("Destination wallet has insufficient funds to reverse");
+
+        to.Balance -= transfer.Amount;
+        from.Balance += transfer.Amount;
+
+        await _wallets.UpdateAsync(to);
+        await _wallets.UpdateAsync(from);
+
+        await _movements.AddAsync(new Movement(transfer.ToWalletId, transfer.Amount, MovementType.Debit));
+        await _movements.AddAsync(new Movement(transfer.FromWalletId, transfer.Amount, MovementType.Credit));
+
+        transfer.Status = TransferStatus.Reversed;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return TransferResult.Ok();
+    }
 }
