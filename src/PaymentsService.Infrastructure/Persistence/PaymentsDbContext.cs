@@ -11,6 +11,7 @@ public class PaymentsDbContext : DbContext
 
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Movement> Movements => Set<Movement>();
+    public DbSet<Transfer> Transfers => Set<Transfer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +30,16 @@ public class PaymentsDbContext : DbContext
             e.HasKey(m => m.Id);
             e.Property(m => m.Amount).HasColumnType("decimal(19,4)");
             e.Property(m => m.Type).HasConversion<string>().HasMaxLength(10);
+        });
+
+        modelBuilder.Entity<Transfer>(e =>
+        {
+            e.ToTable("Transfers");
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Amount).HasColumnType("decimal(19,4)");
+            e.Property(t => t.IdempotencyKey).HasMaxLength(100).IsRequired();
+            e.HasIndex(t => t.IdempotencyKey).IsUnique();
+            e.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
         });
     }
 }

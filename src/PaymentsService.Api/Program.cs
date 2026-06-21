@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using PaymentsService.Application.Abstractions;
@@ -19,6 +20,7 @@ builder.Services.AddDbContext<PaymentsDbContext>(opt =>
 
 builder.Services.AddScoped<IWalletRepository, WalletRepository>();
 builder.Services.AddScoped<IMovementRepository, MovementRepository>();
+builder.Services.AddScoped<ITransferRepository, TransferRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<TransferService>();
@@ -74,9 +76,12 @@ app.MapGet("/v1/wallets/{id:int}", async (int id, WalletService service) =>
     return wallet is null ? Results.NotFound() : Results.Ok(wallet);
 }).RequireAuthorization();
 
-app.MapPost("/v1/transfers", async (TransferRequest req, TransferService service) =>
+app.MapPost("/v1/transfers", async (
+    [FromHeader(Name = "Idempotency-Key")] string idempotencyKey,
+    TransferRequest req,
+    TransferService service) =>
 {
-    var result = await service.TransferAsync(req.FromWalletId, req.ToWalletId, req.Amount);
+    var result = await service.TransferAsync(req.FromWalletId, req.ToWalletId, req.Amount, idempotencyKey);
     return result.Success ? Results.Ok() : Results.BadRequest(new { error = result.Error });
 }).RequireAuthorization();
 

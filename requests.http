@@ -1,0 +1,46 @@
+@host = http://localhost:5080
+
+# @name login
+POST {{host}}/v1/auth/token
+Content-Type: application/json
+
+{ "username": "support" }
+
+###
+
+@token = {{login.response.body.$.access_token}}
+
+GET {{host}}/v1/wallets/1
+Authorization: Bearer {{token}}
+
+###
+
+# Create a wallet
+POST {{host}}/v1/wallets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "documentId": "0102030405", "name": "Ana Torres", "initialBalance": 100 }
+
+###
+
+# Transfer (the Idempotency-Key header is REQUIRED; without it the API returns 400)
+POST {{host}}/v1/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: 11111111-1111-1111-1111-111111111111
+
+{ "fromWalletId": 1, "toWalletId": 2, "amount": 25.5 }
+
+###
+
+# Missing Idempotency-Key: expected 400 Bad Request
+POST {{host}}/v1/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "fromWalletId": 1, "toWalletId": 2, "amount": 25.5 }
+
+###
+
+GET {{host}}/v1/wallets/1/movements

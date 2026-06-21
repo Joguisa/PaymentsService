@@ -1,9 +1,14 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using PaymentsService.Application.Abstractions;
 
 namespace PaymentsService.Infrastructure.Persistence;
 
 public class UnitOfWork : IUnitOfWork
 {
+    private const int UniqueConstraintError = 2627;
+    private const int DuplicateKeyError = 2601;
+
     private readonly PaymentsDbContext _db;
 
     public UnitOfWork(PaymentsDbContext db)
@@ -11,6 +16,19 @@ public class UnitOfWork : IUnitOfWork
         _db = db;
     }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
-        _db.SaveChangesAsync(cancellationToken);
+    public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            throw new UniqueConstraintViolationException("A unique constraint was violated.", ex);
+        }
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is SqlException sql &&
+        (sql.Number == UniqueConstraintError || sql.Number == DuplicateKeyError);
 }

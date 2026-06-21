@@ -2,6 +2,7 @@
 -- Run against the 'Payments' database.
 
 IF OBJECT_ID('dbo.Movements', 'U') IS NOT NULL DROP TABLE dbo.Movements;
+IF OBJECT_ID('dbo.Transfers', 'U') IS NOT NULL DROP TABLE dbo.Transfers;
 IF OBJECT_ID('dbo.Wallets', 'U') IS NOT NULL DROP TABLE dbo.Wallets;
 
 CREATE TABLE dbo.Wallets (
@@ -21,6 +22,18 @@ CREATE TABLE dbo.Movements (
     CreatedAt DATETIME2      NOT NULL
 );
 -- NOTE: no additional indexes on Movements (intentional for the exercise).
+
+CREATE TABLE dbo.Transfers (
+    Id             INT IDENTITY PRIMARY KEY,
+    FromWalletId   INT            NOT NULL REFERENCES dbo.Wallets(Id),
+    ToWalletId     INT            NOT NULL REFERENCES dbo.Wallets(Id),
+    Amount         DECIMAL(19,4)  NOT NULL,
+    IdempotencyKey VARCHAR(100)   NOT NULL,
+    Status         VARCHAR(20)    NOT NULL,  -- 'Completed' | 'Reversed'
+    CreatedAt      DATETIME2      NOT NULL
+);
+-- Unique index enforces idempotency: a retried request with the same key cannot insert twice.
+CREATE UNIQUE INDEX UX_Transfers_IdempotencyKey ON dbo.Transfers(IdempotencyKey);
 
 INSERT INTO dbo.Wallets (DocumentId, Name, Balance, CreatedAt, UpdatedAt) VALUES
 ('0102030405', N'Ana Torres', 100.0000, SYSUTCDATETIME(), SYSUTCDATETIME()),
