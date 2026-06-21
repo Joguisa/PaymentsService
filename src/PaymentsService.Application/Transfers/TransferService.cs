@@ -23,7 +23,7 @@ public class TransferService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<TransferResult> TransferAsync(int fromWalletId, int toWalletId, decimal amount, string idempotencyKey)
+    public async Task<TransferResult> TransferAsync(int fromWalletId, int toWalletId, decimal amount, string idempotencyKey, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             return TransferResult.Fail("Idempotency key is required");
@@ -57,7 +57,7 @@ public class TransferService
 
         try
         {
-            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch (UniqueConstraintViolationException)
         {
@@ -70,7 +70,7 @@ public class TransferService
         return TransferResult.Ok();
     }
 
-    public async Task<TransferResult> ReverseAsync(int transferId)
+    public async Task<TransferResult> ReverseAsync(int transferId, CancellationToken cancellationToken = default)
     {
         var transfer = await _transfers.GetByIdAsync(transferId);
         if (transfer is null)
@@ -99,7 +99,7 @@ public class TransferService
 
         transfer.Status = TransferStatus.Reversed;
 
-        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return TransferResult.Ok();
     }

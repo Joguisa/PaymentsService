@@ -14,7 +14,7 @@ public class WalletService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Wallet> CreateAsync(string documentId, string name, decimal initialBalance)
+    public async Task<Wallet> CreateAsync(string documentId, string name, decimal initialBalance, CancellationToken cancellationToken = default)
     {
         var wallet = new Wallet
         {
@@ -26,7 +26,7 @@ public class WalletService
         };
 
         await _wallets.AddAsync(wallet);
-        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
         return wallet;
     }
 

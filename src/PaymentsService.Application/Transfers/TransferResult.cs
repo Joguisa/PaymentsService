@@ -1,12 +1,6 @@
-namespace PaymentsService.Application.Transfers;
+using PaymentsService.Domain.Enums;
 
-public enum TransferError
-{
-    None,
-    Validation,
-    NotFound,
-    Conflict
-}
+namespace PaymentsService.Application.Transfers;
 
 public class TransferResult
 {

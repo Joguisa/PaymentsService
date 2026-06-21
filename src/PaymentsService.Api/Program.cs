@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using PaymentsService.Application.Abstractions;
 using PaymentsService.Application.Transfers;
 using PaymentsService.Application.Wallets;
+using PaymentsService.Domain.Enums;
 using PaymentsService.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -64,9 +65,9 @@ app.MapPost("/v1/auth/token", (TokenRequest req) =>
     return Results.Ok(new { access_token = new JwtSecurityTokenHandler().WriteToken(token) });
 });
 
-app.MapPost("/v1/wallets", async (CreateWalletRequest req, WalletService service) =>
+app.MapPost("/v1/wallets", async (CreateWalletRequest req, WalletService service, CancellationToken cancellationToken) =>
 {
-    var wallet = await service.CreateAsync(req.DocumentId, req.Name, req.InitialBalance);
+    var wallet = await service.CreateAsync(req.DocumentId, req.Name, req.InitialBalance, cancellationToken);
     return Results.Created($"/v1/wallets/{wallet.Id}", wallet);
 }).RequireAuthorization();
 
@@ -79,15 +80,16 @@ app.MapGet("/v1/wallets/{id:int}", async (int id, WalletService service) =>
 app.MapPost("/v1/transfers", async (
     [FromHeader(Name = "Idempotency-Key")] string idempotencyKey,
     TransferRequest req,
-    TransferService service) =>
+    TransferService service,
+    CancellationToken cancellationToken) =>
 {
-    var result = await service.TransferAsync(req.FromWalletId, req.ToWalletId, req.Amount, idempotencyKey);
+    var result = await service.TransferAsync(req.FromWalletId, req.ToWalletId, req.Amount, idempotencyKey, cancellationToken);
     return result.Success ? Results.Ok() : Results.BadRequest(new { error = result.Error });
 }).RequireAuthorization();
 
-app.MapPost("/v1/transfers/{id:int}/reversal", async (int id, TransferService service) =>
+app.MapPost("/v1/transfers/{id:int}/reversal", async (int id, TransferService service, CancellationToken cancellationToken) =>
 {
-    var result = await service.ReverseAsync(id);
+    var result = await service.ReverseAsync(id, cancellationToken);
     if (result.Success)
         return Results.Ok();
 

@@ -115,6 +115,23 @@ public class TransferServiceTests
     }
 
     [Fact]
+    public async Task TransferAsync_ShouldFail_WhenWalletNotFound()
+    {
+        var wallets = Substitute.For<IWalletRepository>();
+
+        var movements = Substitute.For<IMovementRepository>();
+        var transfers = Substitute.For<ITransferRepository>();
+        var unitOfWork = Substitute.For<IUnitOfWork>();
+        var service = new TransferService(wallets, movements, transfers, unitOfWork);
+
+        var result = await service.TransferAsync(1, 2, 25m, "key-1");
+
+        Assert.False(result.Success);
+        Assert.Equal("Wallet not found", result.Error);
+        await unitOfWork.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task TransferAsync_ShouldFail_WhenIdempotencyKeyIsMissing()
     {
         var wallets = Substitute.For<IWalletRepository>();
