@@ -28,4 +28,7 @@ public class WalletRepository : IWalletRepository
         _db.Wallets.Update(wallet);
         return Task.CompletedTask;
     }
+
+    public Task ReloadAsync(Wallet wallet, CancellationToken cancellationToken = default) =>
+        _db.Entry(wallet).ReloadAsync(cancellationToken);
 }

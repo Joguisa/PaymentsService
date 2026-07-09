@@ -33,7 +33,9 @@ public class TransferService
 
         var existing = await _transfers.GetByIdempotencyKeyAsync(idempotencyKey);
         if (existing is not null)
-            return TransferResult.Ok();
+            return TransferResult.Ok(); // TODO: return the original transfer instead of an empty Ok (idempotency fingerprint phase)
+
+        const int maxAttempts = 3;
 
         var from = await _wallets.GetByIdAsync(fromWalletId);
         var to = await _wallets.GetByIdAsync(toWalletId);
@@ -41,33 +43,44 @@ public class TransferService
         if (from is null || to is null)
             return TransferResult.Fail("Wallet not found");
 
-        if (from.Balance < amount)
-            return TransferResult.Fail("Insufficient funds");
-
-        from.Balance -= amount;
-        to.Balance += amount;
-
-        await _wallets.UpdateAsync(from);
-        await _wallets.UpdateAsync(to);
-
-        await _movements.AddAsync(new Movement(fromWalletId, amount, MovementType.Debit));
-        await _movements.AddAsync(new Movement(toWalletId, amount, MovementType.Credit));
-
-        await _transfers.AddAsync(new Transfer(fromWalletId, toWalletId, amount, idempotencyKey));
-
-        try
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-        }
-        catch (UniqueConstraintViolationException)
-        {
-            var winner = await _transfers.GetByIdempotencyKeyAsync(idempotencyKey);
-            if (winner is not null)
+            if (from.Balance < amount)
+                return TransferResult.Fail("Insufficient funds");
+
+            from.Balance -= amount;
+            to.Balance += amount;
+
+            if (attempt == 1)
+            {
+                await _movements.AddAsync(new Movement(fromWalletId, amount, MovementType.Debit));
+                await _movements.AddAsync(new Movement(toWalletId, amount, MovementType.Credit));
+                await _transfers.AddAsync(new Transfer(fromWalletId, toWalletId, amount, idempotencyKey));
+            }
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
                 return TransferResult.Ok();
-            throw;
+            }
+            catch (UniqueConstraintViolationException)
+            {
+                var winner = await _transfers.GetByIdempotencyKeyAsync(idempotencyKey);
+                if (winner is not null)
+                    return TransferResult.Ok();
+                throw;
+            }
+            catch (ConcurrencyConflictException)
+            {
+                if (attempt == maxAttempts)
+                    return TransferResult.Fail("Could not complete transfer due to concurrent updates.");
+
+                await _wallets.ReloadAsync(from, cancellationToken);
+                await _wallets.ReloadAsync(to, cancellationToken);
+            }
         }
 
-        return TransferResult.Ok();
+        return TransferResult.Fail("Could not complete transfer");
     }
 
     public async Task<TransferResult> ReverseAsync(int transferId, CancellationToken cancellationToken = default)

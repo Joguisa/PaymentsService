@@ -22,6 +22,10 @@ public class UnitOfWork : IUnitOfWork
         {
             await _db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyConflictException("A concurrency conflict occurred.", ex);
+        }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
             throw new UniqueConstraintViolationException("A unique constraint was violated.", ex);

@@ -197,4 +197,67 @@ public class TransferServiceTests
 
         Assert.True(result.Success);
     }
+
+    [Fact]
+    public async Task TransferAsync_ShouldRetryAndSucceed_WhenConcurrencyConflictOccursOnce()
+    {
+        var from = new Wallet { Id = 1, Balance = 100 };
+        var to = new Wallet { Id = 2, Balance = 0 };
+
+        var wallets = Substitute.For<IWalletRepository>();
+        wallets.GetByIdAsync(1).Returns(from);
+        wallets.GetByIdAsync(2).Returns(to);
+        
+        wallets.When(w => w.ReloadAsync(from)).Do(_ => from.Balance = 100);
+        wallets.When(w => w.ReloadAsync(to)).Do(_ => to.Balance = 0);
+
+        var movements = Substitute.For<IMovementRepository>();
+        var transfers = Substitute.For<ITransferRepository>();
+        var unitOfWork = Substitute.For<IUnitOfWork>();
+        unitOfWork.SaveChangesAsync().Returns(
+            Task.FromException(new ConcurrencyConflictException("conflict", new Exception())),
+            Task.CompletedTask);
+
+        var service = new TransferService(wallets, movements, transfers, unitOfWork);
+
+        var result = await service.TransferAsync(1, 2, 25m, "key-1");
+
+        Assert.True(result.Success);
+        Assert.Equal(75m, from.Balance);
+        Assert.Equal(25m, to.Balance);
+        await unitOfWork.Received(2).SaveChangesAsync();
+        await wallets.Received(1).ReloadAsync(from);
+        await wallets.Received(1).ReloadAsync(to);
+        await movements.Received(2).AddAsync(Arg.Any<Movement>());
+        await transfers.Received(1).AddAsync(Arg.Any<Transfer>());
+    }
+
+    [Fact]
+    public async Task TransferAsync_ShouldFail_WhenConcurrencyConflictPersistsAfterMaxAttempts()
+    {
+        var from = new Wallet { Id = 1, Balance = 100 };
+        var to = new Wallet { Id = 2, Balance = 0 };
+
+        var wallets = Substitute.For<IWalletRepository>();
+        wallets.GetByIdAsync(1).Returns(from);
+        wallets.GetByIdAsync(2).Returns(to);
+        wallets.When(w => w.ReloadAsync(from)).Do(_ => from.Balance = 100);
+        wallets.When(w => w.ReloadAsync(to)).Do(_ => to.Balance = 0);
+
+        var movements = Substitute.For<IMovementRepository>();
+        var transfers = Substitute.For<ITransferRepository>();
+        var unitOfWork = Substitute.For<IUnitOfWork>();
+        unitOfWork.SaveChangesAsync().Returns(
+            Task.FromException(new ConcurrencyConflictException("conflict", new Exception())));
+
+        var service = new TransferService(wallets, movements, transfers, unitOfWork);
+
+        var result = await service.TransferAsync(1, 2, 25m, "key-1");
+
+        Assert.False(result.Success);
+        Assert.Equal("Could not complete transfer due to concurrent updates.", result.Error);
+        await unitOfWork.Received(3).SaveChangesAsync();
+        await wallets.Received(2).ReloadAsync(from);
+        await wallets.Received(2).ReloadAsync(to);
+    }
 }

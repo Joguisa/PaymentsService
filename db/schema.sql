@@ -11,7 +11,8 @@ CREATE TABLE dbo.Wallets (
     Name        NVARCHAR(120)  NOT NULL,
     Balance     DECIMAL(19,4)  NOT NULL,
     CreatedAt   DATETIME2      NOT NULL,
-    UpdatedAt   DATETIME2      NOT NULL
+    UpdatedAt   DATETIME2      NOT NULL,
+    RowVersion  ROWVERSION     NOT NULL
 );
 
 CREATE TABLE dbo.Movements (

@@ -22,6 +22,7 @@ public class PaymentsDbContext : DbContext
             e.Property(w => w.DocumentId).HasMaxLength(20).IsRequired();
             e.Property(w => w.Name).HasMaxLength(120).IsRequired();
             e.Property(w => w.Balance).HasColumnType("decimal(19,4)");
+            e.Property(w => w.RowVersion).IsRowVersion();
         });
 
         modelBuilder.Entity<Movement>(e =>
